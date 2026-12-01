@@ -17,4 +17,6 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # Newer SDKs may rewrite analysis_options.yaml; publish from a clean tree.
+      - run: git checkout -- .
       - run: flutter pub publish --dry-run
