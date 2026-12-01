@@ -1,0 +1,20 @@
+## 0.1.0
+
+Initial release.
+
+- Tree view: expand/collapse, inline editing of keys and values, add, delete,
+  duplicate, reorder, change type, copy path/value, type badges, child counts
+  and collapsed previews.
+- Text view (built on `re_editor`): JSON syntax highlighting, line numbers,
+  code folding, bracket auto-close, undo/redo.
+- Error marks: every unclosed, unexpected or mismatched bracket is underlined
+  in the text, flagged in the gutter and listed in the status bar; syntax errors
+  (trailing/missing commas, single quotes, comments, bad numbers, ...) are
+  reported with an exact line and column on every platform, including web.
+- Search in both views: plain text, case sensitive, regular expressions,
+  next/previous match, match counter.
+- `JsonStudioController` for format, minify, sort keys, fold/expand all, undo,
+  redo, search and programmatic edits.
+- Light/dark theming derived from `ThemeData`, fully customizable via
+  `JsonStudioTheme`.
+- Localizable UI (`JsonStudioLabels`, Turkish preset included).

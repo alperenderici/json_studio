@@ -1,0 +1,11 @@
+.idea/
+*.iml
+.dart_tool/
+build/
+pubspec.lock
+tool/
+example/build/
+example/.dart_tool/
+example/pubspec.lock
+example/macos/Pods/
+example/macos/Flutter/ephemeral/
