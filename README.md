@@ -54,18 +54,19 @@ both in one widget, with the features you actually miss:
 | | |
 |---|---|
 | 🌳 **Tree view** | Collapse/expand any block, edit keys and values inline, add / delete / duplicate / reorder, change a node's type, copy its path or value. Virtualized, so large documents stay smooth. |
-| 📝 **Text view** | A real code editor (built on [`re_editor`](https://pub.dev/packages/re_editor)): syntax highlighting, line numbers, **code folding**, auto-closing brackets, undo/redo. |
+| 📝 **Text view** | A built-in JSON code editor: syntax highlighting, line numbers, **code folding**, auto-closing brackets, matching-bracket highlight, undo/redo. Only visible lines are rendered. |
 | 🔎 **Search in both views** | Keys and values, case sensitive, **regular expressions**, next/previous match, match counter. `Ctrl/⌘ + F`, `F3`. |
 | 🚨 **Precise error marks** | Every unclosed, unexpected or mismatched bracket is underlined in the text, flagged in the gutter and listed in the status bar. Click an error to jump to it. |
 | ⚡ **Reliable on Web** | Error positions come from the package's own parser, not from `jsonDecode` (whose `FormatException.offset` is not available when compiled with dart2js). |
 | 🎨 **Modern UI** | Light and dark themes derived from your `ThemeData`, fully customizable. Responsive toolbar. |
 | 🌍 **Localizable** | All texts live in `JsonStudioLabels` (Turkish preset included). |
+| 🪶 **No dependencies** | Nothing but the Flutter SDK. |
 
 ## Getting started
 
 ```yaml
 dependencies:
-  json_studio: ^0.1.0
+  json_studio: ^0.2.0
 ```
 
 ```dart
@@ -226,9 +227,9 @@ what is wrong.
 
 * Everything is pure Dart/Flutter; the package builds with both the JS and the
   WebAssembly (`--wasm`) compilers.
-* For the crispest text, a monospace font such as *JetBrains Mono* is used when
-  installed; otherwise the platform monospace font is used. Bundle your own and
-  pass `JsonStudioTheme(fontFamily: ...)` for identical rendering everywhere.
+* On desktop and mobile an installed monospace font such as *JetBrains Mono*
+  or *Menlo* is used. Browsers do not give Flutter access to installed fonts, so
+  on the web bundle one and pass `JsonStudioTheme(fontFamily: ...)`.
 * Numbers are Dart `num`: on the web integers above 2^53 lose precision (a
   JavaScript limitation), and `1.0` is printed as `1`. This only matters if
   you edit such values in the **tree**; the text view never rewrites your text.
@@ -245,7 +246,6 @@ what is wrong.
 ## Roadmap
 
 * Side-by-side tree + text layout
-* Bracket-pair highlighting at the cursor
 * JSON Schema validation
 * Diff view
 
@@ -284,6 +284,3 @@ mean a lot. Need a Flutter app or admin panel built? Get in touch via
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
-Text editing is powered by [`re_editor`](https://pub.dev/packages/re_editor)
-and [`re_highlight`](https://pub.dev/packages/re_highlight) (MIT).

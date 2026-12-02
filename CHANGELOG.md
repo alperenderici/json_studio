@@ -1,3 +1,15 @@
+## 0.2.0
+
+- The text view now uses its own JSON editor. `re_editor` and `re_highlight`
+  are gone, so the package depends on nothing but Flutter.
+- Only the visible rows are laid out; minified documents are split into rows so
+  that they stay responsive.
+- Folding, search and match counts are computed synchronously.
+- New: the brackets around the caret are highlighted.
+- **Breaking** (advanced use only): `JsonStudioController.code` is now a
+  `JsonCodeController`, and `JsonStudioController.find` was removed. Use
+  `openSearch`, `setQuery`, `nextMatch` and `previousMatch`.
+
 ## 0.1.0
 
 Initial release.

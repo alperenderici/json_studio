@@ -89,13 +89,7 @@ void main() {
         ),
       ),
     );
-    // Let the highlight / chunk isolates deliver their results.
-    for (var i = 0; i < 6; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 250)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await tester.pumpAndSettle();
     await expectLater(
       find.byKey(const ValueKey('shot')),
       matchesGoldenFile('../screenshots/$name.png'),

@@ -214,30 +214,18 @@ void main() {
       );
       addTearDown(c.dispose);
       await tester.pumpWidget(_host(JsonStudio(controller: c)));
-      // The chunk analyzer runs in an isolate: give it real time.
-      for (var i = 0; i < 4; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)),
-        );
-        await tester.pump();
-      }
       c.foldAll();
       await tester.pump();
-      final folded = [
-        for (var i = 0; i < c.code.codeLines.length; i++)
-          c.code.codeLines[i].chunkParent,
+      List<int> folded() => [
+        for (var i = 0; i < c.code.lineCount; i++)
+          if (c.code.isFolded(i)) i,
       ];
-      expect(folded.where((f) => f).length, 2); // "a" and "b", root stays open
+      expect(folded(), [1, 4]); // "a" and "b", root stays open
       expect(c.text, contains('"x": 1')); // folding never changes the text
 
       c.unfoldAll();
       await tester.pump();
-      expect(
-        [
-          for (var i = 0; i < c.code.codeLines.length; i++) c.code.codeLines[i],
-        ].any((l) => l.chunkParent),
-        isFalse,
-      );
+      expect(folded(), isEmpty);
     });
 
     testWidgets('goToDiagnostic switches to text and moves the cursor', (
@@ -253,11 +241,10 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(c.mode, JsonStudioMode.text);
-      expect(c.code.selection.extentIndex, error.line);
-      expect(c.code.selection.extentOffset, error.column);
-      // Let the editor's focus/cursor timers finish before teardown.
-      c.editorFocus.unfocus();
-      await tester.pump(const Duration(seconds: 1));
+      final caret = c.code.selection.extentOffset;
+      expect(c.code.lineOf(caret), error.line);
+      expect(caret - c.code.lineStart(error.line), error.column);
+      expect(c.editorFocus.hasFocus, isTrue);
     });
 
     testWidgets('text search reports matches through the shared controller', (
@@ -271,23 +258,15 @@ void main() {
       await tester.pumpWidget(_host(JsonStudio(controller: c)));
       c.openSearch();
       c.setQuery('foo');
-      for (var i = 0; i < 4; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)),
-        );
-        await tester.pump();
-      }
+      await tester.pump();
       expect(c.matchCount, 2);
-      expect(c.activeMatchNumber, greaterThan(0));
+      expect(c.activeMatchNumber, 1);
       c.nextMatch();
       await tester.pump();
+      expect(c.activeMatchNumber, 2);
+      expect(c.code.selectedText, 'foo');
       c.setQuery('zzz');
-      for (var i = 0; i < 4; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)),
-        );
-        await tester.pump();
-      }
+      await tester.pump();
       expect(c.matchCount, 0);
     });
   });
@@ -316,8 +295,6 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pump();
         expect(c.searchVisible, isFalse);
-        c.editorFocus.unfocus();
-        await tester.pump(const Duration(seconds: 1));
       },
     );
   });

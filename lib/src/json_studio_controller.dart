@@ -2,14 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:re_editor/re_editor.dart';
 
 import 'core/json_diagnostic.dart';
 import 'core/json_edit.dart';
 import 'core/json_parser.dart';
 import 'core/json_path.dart';
 import 'core/json_tree.dart';
-import 'theme/json_studio_theme.dart';
+import 'editor/json_code_controller.dart';
 
 /// The two ways a document can be shown.
 enum JsonStudioMode { tree, text }
@@ -44,13 +43,8 @@ class JsonStudioController extends ChangeNotifier {
             ? json
             : (json == null ? '' : encodeJson(json, indent: indent)));
     _text = initialText;
-    code = CodeLineEditingController(
-      codeLines: CodeLines.fromText(initialText),
-      options: CodeLineOptions(indentSize: indent),
-      spanBuilder: _buildSpan,
-    );
-    find = CodeFindController(code);
-    _lastLines = code.codeLines;
+    code = JsonCodeController(text: initialText, indent: indent);
+    _lastRevision = code.revision;
     _parse(initialText);
     if (_value != null) {
       _expanded = JsonTreeBuilder.containerIds(
@@ -59,17 +53,13 @@ class JsonStudioController extends ChangeNotifier {
       );
     }
     code.addListener(_onCodeChanged);
-    find.addListener(_onFindChanged);
   }
 
   /// Spaces used when the document is (re)formatted.
   final int indent;
 
-  /// Editing controller of the text view. Exposed for advanced use only.
-  late final CodeLineEditingController code;
-
-  /// Search controller of the text view. Exposed for advanced use only.
-  late final CodeFindController find;
+  /// Model of the text view. Exposed for advanced use only.
+  late final JsonCodeController code;
 
   /// Focus node of the text editor.
   final FocusNode editorFocus = FocusNode(debugLabel: 'JsonStudio editor');
@@ -81,14 +71,14 @@ class JsonStudioController extends ChangeNotifier {
   Timer? _parseTimer;
   bool _disposed = false;
   bool _selfEdit = false;
-  CodeLines? _lastLines;
+  int _lastRevision = 0;
+  (int, int) _lastSearch = (0, -1);
   String _text = '';
 
   JsonStudioMode _mode;
   Object? _value;
   bool _isEmpty = false;
   List<JsonDiagnostic> _diagnostics = const [];
-  Map<int, List<(int, int)>> _errorsByLine = const {};
   int _valueRevision = 0;
   int _textRevision = 0;
 
@@ -111,10 +101,6 @@ class JsonStudioController extends ChangeNotifier {
   List<JsonTreeMatch> _treeMatches = const [];
   int _treeActive = -1;
   Set<String> _treeMatchIds = const {};
-
-  // Theme + folding (set by the widgets)
-  JsonStudioTheme? _theme;
-  CodeChunkController? _chunkController;
 
   // ---------------------------------------------------------------- state
 
@@ -241,6 +227,8 @@ class JsonStudioController extends ChangeNotifier {
   void setMode(JsonStudioMode mode) {
     if (_mode == mode) return;
     _mode = mode;
+    // The text view only searches while it is shown.
+    if (mode == JsonStudioMode.tree) code.search(null);
     _applySearch(jump: true);
     notifyListeners();
   }
@@ -253,11 +241,8 @@ class JsonStudioController extends ChangeNotifier {
 
   /// Replaces the whole document with [text].
   void setText(String text, {bool clearHistory = false}) {
-    _selfEdit = true;
-    code.text = text;
-    _selfEdit = false;
+    _replaceCode(text, caret: 0);
     if (clearHistory) code.clearHistory();
-    _lastLines = code.codeLines;
     _parseTimer?.cancel();
     _text = text;
     _textRevision++;
@@ -392,17 +377,11 @@ class JsonStudioController extends ChangeNotifier {
 
   /// Number of matches in the active view.
   int get matchCount =>
-      _mode == JsonStudioMode.tree
-          ? _treeMatches.length
-          : (find.value?.result?.matches.length ?? 0);
+      _mode == JsonStudioMode.tree ? _treeMatches.length : code.matches.length;
 
   /// One-based index of the current match, or 0.
-  int get activeMatchNumber {
-    if (_mode == JsonStudioMode.tree) return _treeActive + 1;
-    final result = find.value?.result;
-    if (result == null || result.matches.isEmpty) return 0;
-    return result.index + 1;
-  }
+  int get activeMatchNumber =>
+      (_mode == JsonStudioMode.tree ? _treeActive : code.activeMatch) + 1;
 
   /// Tree-search hit ids (`path|k` / `path|v`) for row highlighting.
   Set<String> get treeMatchIds => _treeMatchIds;
@@ -431,10 +410,7 @@ class JsonStudioController extends ChangeNotifier {
     _treeMatchIds = const {};
     _treeActive = -1;
     _regexInvalid = false;
-    if (find.value != null) {
-      find.findInputController.text = '';
-      find.close();
-    }
+    code.search(null);
     notifyListeners();
   }
 
@@ -462,7 +438,7 @@ class JsonStudioController extends ChangeNotifier {
       _treeActive = (_treeActive + 1) % _treeMatches.length;
       revealPath(_treeMatches[_treeActive].path);
     } else {
-      find.nextMatch();
+      code.nextMatch();
     }
   }
 
@@ -473,7 +449,7 @@ class JsonStudioController extends ChangeNotifier {
           (_treeActive - 1 + _treeMatches.length) % _treeMatches.length;
       revealPath(_treeMatches[_treeActive].path);
     } else {
-      find.previousMatch();
+      code.previousMatch();
     }
   }
 
@@ -495,7 +471,7 @@ class JsonStudioController extends ChangeNotifier {
       _treeMatchIds = const {};
       _treeActive = -1;
       _regexInvalid = false;
-      if (find.value != null) find.findInputController.text = '';
+      code.search(null);
       return;
     }
     final pattern = buildSearchPattern();
@@ -523,92 +499,32 @@ class JsonStudioController extends ChangeNotifier {
       _treeMatches = const [];
       _treeMatchIds = const {};
       _treeActive = -1;
-      find.value ??= const CodeFindValue.empty();
-      final option = find.value!.option;
-      if (option.caseSensitive != _caseSensitive) find.toggleCaseSensitive();
-      if (option.regex != _useRegex) find.toggleRegex();
-      if (find.findInputController.text != _query) {
-        find.findInputController.text = _query;
-      } else if (find.value!.option.pattern != _query) {
-        find.findInputController.text = '';
-        find.findInputController.text = _query;
-      }
+      code.search(pattern);
     }
-  }
-
-  void _onFindChanged() {
-    if (_mode == JsonStudioMode.text && !_disposed) notifyListeners();
   }
 
   // ------------------------------------------------- folding (text view)
 
-  /// Used by the text view; not part of the public API.
-  // ignore: use_setters_to_change_properties
-  void attachChunkController(CodeChunkController? controller) {
-    _chunkController = controller;
-  }
-
   /// Folds every block of the text view except the outermost one.
-  void foldAll() {
-    final chunks = _chunkController;
-    if (chunks == null) return;
-    final indexes = [for (final c in chunks.value) c.index]..sort();
-    for (final index in indexes.reversed) {
-      if (index == 0) continue;
-      chunks.collapse(index);
-    }
-  }
+  void foldAll() => code.foldAll();
 
   /// Unfolds every block of the text view.
-  void unfoldAll() {
-    final chunks = _chunkController;
-    if (chunks == null) return;
-    for (var i = 0; i < code.codeLines.length; i++) {
-      if (code.codeLines[i].chunkParent) chunks.expand(i);
-    }
-  }
+  void unfoldAll() => code.unfoldAll();
 
   // ------------------------------------------------------- diagnostics
 
   /// Switches to the text view and moves the cursor to [diagnostic].
   void goToDiagnostic(JsonDiagnostic diagnostic) {
     setMode(JsonStudioMode.text);
+    code.moveTo(diagnostic.line, diagnostic.column);
+    // Focus after the editor is built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_disposed) return;
-      var target = code.lineIndex2Index(diagnostic.line);
-      if (target.chunkIndex >= 0) {
-        _chunkController?.expand(target.index);
-        target = code.lineIndex2Index(diagnostic.line);
-      }
-      final position = CodeLinePosition(
-        index: target.index,
-        offset: diagnostic.column,
-      );
-      code.selection = CodeLineSelection.collapsed(
-        index: target.index,
-        offset: diagnostic.column,
-      );
-      code.makePositionCenterIfInvisible(position);
-      editorFocus.requestFocus();
+      if (!_disposed) editorFocus.requestFocus();
     });
   }
 
   JsonDiagnostic? get firstError =>
       _diagnostics.isEmpty ? null : _diagnostics.first;
-
-  // ------------------------------------------------------------ theming
-
-  /// Used by the widgets; not part of the public API.
-  void applyTheme(JsonStudioTheme theme) {
-    if (_theme == theme) return;
-    final first = _theme == null;
-    _theme = theme;
-    if (!first && _errorsByLine.isNotEmpty) {
-      scheduleMicrotask(() {
-        if (!_disposed) code.forceRepaint();
-      });
-    }
-  }
 
   // ----------------------------------------------------------- internals
 
@@ -616,11 +532,17 @@ class JsonStudioController extends ChangeNotifier {
 
   void _onCodeChanged() {
     if (_selfEdit || _disposed) return;
-    final lines = code.codeLines;
-    if (identical(lines, _lastLines)) return; // selection / scroll only
-    _lastLines = lines;
+    final search = (code.matches.length, code.activeMatch);
+    final searched = search != _lastSearch;
+    _lastSearch = search;
+    final edited = code.revision != _lastRevision;
+    _lastRevision = code.revision;
     final text = code.text;
-    if (text == _text) return; // e.g. a block was folded
+    if (!edited || text == _text) {
+      // Selection or folding only: just the match counter may need an update.
+      if (searched && _mode == JsonStudioMode.text) notifyListeners();
+      return;
+    }
     _text = text;
     _textRevision++;
     _parseTimer?.cancel();
@@ -636,7 +558,6 @@ class JsonStudioController extends ChangeNotifier {
     final result = parseJson(text);
     _isEmpty = result.isEmpty;
     _diagnostics = result.diagnostics;
-    _errorsByLine = _groupByLine(result.diagnostics);
     if (result.isValid) {
       _value = result.value;
       _valueRevision++;
@@ -655,7 +576,6 @@ class JsonStudioController extends ChangeNotifier {
     if (_query.isNotEmpty && _mode == JsonStudioMode.tree) {
       _applySearch(jump: false);
     }
-    code.forceRepaint();
     if (!_disposed) notifyListeners();
   }
 
@@ -665,10 +585,7 @@ class JsonStudioController extends ChangeNotifier {
         newValue == null
             ? ''
             : encodeJson(newValue, indent: minified ? 0 : indent);
-    _selfEdit = true;
-    code.text = newText;
-    _selfEdit = false;
-    _lastLines = code.codeLines;
+    _replaceCode(newText);
     _parseTimer?.cancel();
     _text = newText;
     _textRevision++;
@@ -679,109 +596,16 @@ class JsonStudioController extends ChangeNotifier {
     _afterParse();
   }
 
-  Map<int, List<(int, int)>> _groupByLine(List<JsonDiagnostic> diagnostics) {
-    if (diagnostics.isEmpty) return const {};
-    final map = <int, List<(int, int)>>{};
-    for (final d in diagnostics) {
-      map.putIfAbsent(d.line, () => []).add((d.column, d.length));
+  /// Updates the text view without treating it as typing.
+  void _replaceCode(String text, {int? caret}) {
+    _selfEdit = true;
+    code.text = text;
+    if (caret != null) {
+      code.selection = TextSelection.collapsed(offset: caret);
     }
-    return map;
-  }
-
-  /// Lines that contain an error, for the gutter markers.
-  bool lineHasError(int line) => _errorsByLine.containsKey(line);
-
-  TextSpan _buildSpan({
-    required BuildContext context,
-    required int index,
-    required CodeLine codeLine,
-    required TextSpan textSpan,
-    required TextStyle style,
-  }) {
-    if (_errorsByLine.isEmpty) return textSpan;
-    final ranges = _errorsByLine[code.index2lineIndex(index)];
-    if (ranges == null) return textSpan;
-    final errorColor = _theme?.errorColor ?? const Color(0xFFE03131);
-    final length = codeLine.text.length;
-    final clamped = <(int, int)>[];
-    for (final (start, len) in ranges) {
-      if (length == 0) continue;
-      var s = start;
-      var e = start + len;
-      if (s >= length) {
-        s = length - 1;
-        e = length;
-      }
-      clamped.add((s, e > length ? length : e));
-    }
-    if (clamped.isEmpty) return textSpan;
-    final segments = <(String, TextStyle?)>[];
-    _flatten(textSpan, null, segments);
-    final errorStyle = TextStyle(
-      color: errorColor,
-      fontWeight: FontWeight.w700,
-      backgroundColor: errorColor.withValues(alpha: 0.18),
-      decoration: TextDecoration.underline,
-      decorationStyle: TextDecorationStyle.wavy,
-      decorationColor: errorColor,
-    );
-    final children = <TextSpan>[];
-    var offset = 0;
-    for (final (segmentText, segmentStyle) in segments) {
-      final segStart = offset;
-      final segEnd = offset + segmentText.length;
-      offset = segEnd;
-      var cursor = segStart;
-      final cuts = <(int, int)>[
-        for (final (s, e) in clamped)
-          if (e > segStart && s < segEnd)
-            (s < segStart ? segStart : s, e > segEnd ? segEnd : e),
-      ]..sort((a, b) => a.$1.compareTo(b.$1));
-      for (final (s, e) in cuts) {
-        if (s > cursor) {
-          children.add(
-            TextSpan(
-              text: segmentText.substring(cursor - segStart, s - segStart),
-              style: segmentStyle,
-            ),
-          );
-        }
-        if (e > s && e > cursor) {
-          final from = s < cursor ? cursor : s;
-          children.add(
-            TextSpan(
-              text: segmentText.substring(from - segStart, e - segStart),
-              style: (segmentStyle ?? const TextStyle()).merge(errorStyle),
-            ),
-          );
-          cursor = e;
-        }
-      }
-      if (cursor < segEnd) {
-        children.add(
-          TextSpan(
-            text: segmentText.substring(cursor - segStart),
-            style: segmentStyle,
-          ),
-        );
-      }
-    }
-    return TextSpan(children: children, style: textSpan.style);
-  }
-
-  void _flatten(
-    InlineSpan span,
-    TextStyle? inherited,
-    List<(String, TextStyle?)> out,
-  ) {
-    if (span is! TextSpan) return;
-    final style = inherited == null ? span.style : inherited.merge(span.style);
-    if (span.text != null && span.text!.isNotEmpty) {
-      out.add((span.text!, style));
-    }
-    for (final child in span.children ?? const <InlineSpan>[]) {
-      _flatten(child, null, out);
-    }
+    _selfEdit = false;
+    _lastRevision = code.revision;
+    _lastSearch = (code.matches.length, code.activeMatch);
   }
 
   @override
@@ -789,8 +613,6 @@ class JsonStudioController extends ChangeNotifier {
     _disposed = true;
     _parseTimer?.cancel();
     code.removeListener(_onCodeChanged);
-    find.removeListener(_onFindChanged);
-    find.dispose();
     code.dispose();
     editorFocus.dispose();
     searchFocus.dispose();

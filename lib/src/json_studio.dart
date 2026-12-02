@@ -191,7 +191,6 @@ class _JsonStudioState extends State<JsonStudio> {
     final theme =
         widget.theme ?? JsonStudioTheme.of(context, accent: widget.themeColor);
     final c = _controller;
-    c.applyTheme(theme);
     final radius = widget.borderRadius ?? BorderRadius.circular(theme.radius);
 
     return JsonStudioScope(
