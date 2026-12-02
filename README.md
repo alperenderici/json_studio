@@ -151,6 +151,9 @@ JsonStudio(
 )
 ```
 
+Invalid text never throws: `onChanged` is simply not called until the document
+is valid again, and `onErrorsChanged` tells you what is wrong.
+
 ## Options
 
 ```dart
@@ -196,33 +199,6 @@ JsonStudio(labels: const JsonStudioLabels.turkish())
 JsonStudio(labels: const JsonStudioLabels(tree: 'Baum', text: 'Text'))
 ```
 
-## Migrating from `json_editor_flutter`
-
-The most common parameters have the same names, so for many apps it is a
-drop-in replacement:
-
-```dart
-// before
-JsonEditor(
-  json: initialJsonString,
-  onChanged: (value) => ...,
-  enableMoreOptions: true,
-  themeColor: Theme.of(context).colorScheme.primary,
-)
-
-// after
-JsonStudio(
-  json: initialJsonString,
-  onChanged: (value) => ...,
-  enableMoreOptions: true,
-  themeColor: Theme.of(context).colorScheme.primary,
-)
-```
-
-Unlike `json_editor_flutter`, invalid text never throws: `onChanged` simply is
-not called until the document is valid again, and `onErrorsChanged` tells you
-what is wrong.
-
 ## Flutter Web notes
 
 * Everything is pure Dart/Flutter; the package builds with both the JS and the
@@ -248,6 +224,9 @@ what is wrong.
 * Side-by-side tree + text layout
 * JSON Schema validation
 * Diff view
+* Follow Flutter's split of `package:flutter/material.dart` and
+  `package:flutter/cupertino.dart` (deprecated in newer SDKs in favour of
+  `material_ui` / `cupertino_ui`) once the migration path is settled
 
 Ideas and pull requests are welcome — please
 [open an issue](https://github.com/alperenderici/json_studio/issues).

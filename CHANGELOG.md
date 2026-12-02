@@ -1,7 +1,7 @@
 ## 0.2.0
 
-- The text view now uses its own JSON editor. `re_editor` and `re_highlight`
-  are gone, so the package depends on nothing but Flutter.
+- The text view now uses its own JSON editor, so the package depends on
+  nothing but Flutter.
 - Only the visible rows are laid out; minified documents are split into rows so
   that they stay responsive.
 - Folding, search and match counts are computed synchronously.
@@ -17,7 +17,7 @@ Initial release.
 - Tree view: expand/collapse, inline editing of keys and values, add, delete,
   duplicate, reorder, change type, copy path/value, type badges, child counts
   and collapsed previews.
-- Text view (built on `re_editor`): JSON syntax highlighting, line numbers,
+- Text view: JSON syntax highlighting, line numbers,
   code folding, bracket auto-close, undo/redo.
 - Error marks: every unclosed, unexpected or mismatched bracket is underlined
   in the text, flagged in the gutter and listed in the status bar; syntax errors
