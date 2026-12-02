@@ -1,3 +1,7 @@
+## 0.2.1
+
+- Documentation: removed references to other packages, added a funding link.
+
 ## 0.2.0
 
 - The text view now uses its own JSON editor, so the package depends on

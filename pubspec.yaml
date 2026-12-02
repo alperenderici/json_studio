@@ -2,10 +2,12 @@ name: json_studio
 description: >-
   A modern JSON editor for Flutter with tree and text views, search, code
   folding and precise bracket error marks. Works on web, mobile and desktop.
-version: 0.2.0
+version: 0.2.1
 homepage: https://alialperenderici.dev
 repository: https://github.com/alperenderici/json_studio
 issue_tracker: https://github.com/alperenderici/json_studio/issues
+funding:
+  - https://www.buymeacoffee.com/alperenderici
 
 topics:
   - json

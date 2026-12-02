@@ -254,6 +254,7 @@ Built with care by **Ali Alperen Derici**.
 
 * 🌐 Website: [alialperenderici.dev](https://alialperenderici.dev)
 * 🐙 GitHub: [@alperenderici](https://github.com/alperenderici)
+* ☕ Support: [buymeacoffee.com/alperenderici](https://www.buymeacoffee.com/alperenderici)
 
 If `json_studio` saves you time, a ⭐ on
 [GitHub](https://github.com/alperenderici/json_studio) and a like on pub.dev
