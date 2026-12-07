@@ -1,3 +1,9 @@
+## 0.2.2
+
+- Tree view: the inline key and value editors are much taller. On desktop and
+  web they were only as tall as their text.
+- The default `JsonStudioTheme.rowHeight` is now 34 (was 30).
+
 ## 0.2.1
 
 - Documentation: removed references to other packages, added a funding link.

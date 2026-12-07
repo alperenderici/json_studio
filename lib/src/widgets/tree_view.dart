@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1031,6 +1032,14 @@ class _InlineEditorState extends State<_InlineEditor> {
     final theme = widget.theme;
     final borderColor =
         _error != null && _error!.isNotEmpty ? theme.errorColor : theme.accent;
+    // Fill the row (minus 1px above and below) with the field.
+    final textHeight = MediaQuery.textScalerOf(
+      context,
+    ).scale(widget.style.fontSize ?? theme.fontSize);
+    final verticalPadding = math.max(
+      0.0,
+      (theme.rowHeight - 2 - textHeight) / 2,
+    );
     final field = Focus(
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
@@ -1053,9 +1062,9 @@ class _InlineEditorState extends State<_InlineEditor> {
         },
         decoration: InputDecoration(
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(
+          contentPadding: EdgeInsets.symmetric(
             horizontal: 8,
-            vertical: 5,
+            vertical: verticalPadding,
           ),
           filled: true,
           fillColor: theme.background,
@@ -1079,9 +1088,15 @@ class _InlineEditorState extends State<_InlineEditor> {
       key: _tooltip,
       message: message ?? '',
       triggerMode: TooltipTriggerMode.manual,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: field,
+      child: Center(
+        // The compact density of desktop and web would eat the padding and
+        // leave the field only as tall as its text.
+        child: Theme(
+          data: Theme.of(
+            context,
+          ).copyWith(visualDensity: VisualDensity.standard),
+          child: field,
+        ),
       ),
     );
   }

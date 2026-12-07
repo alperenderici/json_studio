@@ -27,7 +27,7 @@ class JsonStudioTheme {
     required this.selectedColor,
     this.radius = 12,
     this.fontSize = 13,
-    this.rowHeight = 30,
+    this.rowHeight = 34,
     this.indentWidth = 20,
     this.fontFamily,
     this.fontFamilyFallback = _monospaceFallback,
@@ -69,7 +69,7 @@ class JsonStudioTheme {
   final double radius;
   final double fontSize;
 
-  /// Height of one row in the tree view.
+  /// Height of one row in the tree view. Inline editors are 2 pixels shorter.
   final double rowHeight;
 
   /// Horizontal indentation per tree level.

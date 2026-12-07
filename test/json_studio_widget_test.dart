@@ -271,6 +271,33 @@ void main() {
     });
   });
 
+  group('tree inline editor', () {
+    testWidgets(
+      'fills the row on touch and desktop, with centered text',
+      (tester) async {
+        final c = JsonStudioController(json: '{"name": "x"}');
+        addTearDown(c.dispose);
+        await tester.pumpWidget(_host(JsonStudio(controller: c)));
+        await tester.pumpAndSettle();
+
+        final value = find.text('"x"', findRichText: true);
+        await tester.tap(value);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(value);
+        await tester.pumpAndSettle();
+
+        final field = tester.getRect(find.byType(TextField));
+        final text = tester.getRect(find.byType(EditableText));
+        expect(field.height, 32);
+        expect(text.center.dy, moreOrLessEquals(field.center.dy, epsilon: 1));
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.macOS,
+      }),
+    );
+  });
+
   group('shortcuts', () {
     testWidgets(
       'Ctrl+F opens search and Escape closes it, even in the editor',
