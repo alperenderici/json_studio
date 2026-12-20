@@ -195,6 +195,23 @@ void main() {
       expect(c.isFolded(1), isFalse);
     });
 
+    test('copying a folded line copies the whole block', () {
+      final c = _at('|$doc');
+      c.fold(1);
+      // Dragging over the folded row ends where the block closes.
+      c.selection = TextSelection(
+        baseOffset: c.lineStart(1),
+        extentOffset: c.lineStart(3),
+      );
+      expect(c.copyableText, '  "a": {\n    "b": 1\n  },');
+      // A partial selection of the folded line stays as it is.
+      c.selection = TextSelection(
+        baseOffset: c.lineStart(1),
+        extentOffset: c.lineStart(1) + 5,
+      );
+      expect(c.copyableText, '  "a"');
+    });
+
     test('moves a hidden caret out and skips hidden lines', () {
       final c = _at('{\n  "a": {\n    "b|": 1\n  },\n  "c": 2\n}');
       c.fold(1);

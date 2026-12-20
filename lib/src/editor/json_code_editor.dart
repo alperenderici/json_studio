@@ -447,12 +447,14 @@ class _JsonCodeEditorState extends State<JsonCodeEditor> with TextInputClient {
 
   Future<void> _copy() async {
     if (_code.selection.isCollapsed) return;
-    await Clipboard.setData(ClipboardData(text: _code.selectedText));
+    await Clipboard.setData(ClipboardData(text: _code.copyableText));
   }
 
   void _cut() {
     if (widget.readOnly || _code.selection.isCollapsed) return;
     _copy();
+    // Remove the folded blocks that were copied too.
+    _code.selection = _code.selectionWithFolds(_code.selection);
     _code.delete(_code.selection.extentOffset);
   }
 
@@ -601,10 +603,14 @@ class _JsonCodeEditorState extends State<JsonCodeEditor> with TextInputClient {
     _lastClickAt = position;
   }
 
-  TextSelection _lineSelection(int line) => TextSelection(
-    baseOffset: _code.lineStart(line),
-    extentOffset: math.min(_code.lineEnd(line) + 1, _code.text.length),
-  );
+  TextSelection _lineSelection(int line) {
+    // A folded line stands for its whole block.
+    final last = _code.isFolded(line) ? _code.nextVisibleLine(line) : line;
+    return TextSelection(
+      baseOffset: _code.lineStart(line),
+      extentOffset: math.min(_code.lineEnd(last) + 1, _code.text.length),
+    );
+  }
 
   /// Fold chevrons, line numbers and fold markers. Returns `true` if hit.
   bool _tapDecoration(Offset local) {

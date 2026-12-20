@@ -391,15 +391,37 @@ class JsonStudioController extends ChangeNotifier {
           ? _treeMatches[_treeActive].id
           : null;
 
+  /// Bumped on every [openSearch] so the field selects its text again.
+  int get searchOpenTick => _searchOpenTick;
+  int _searchOpenTick = 0;
+
+  /// Where the focus was before the search field took it.
+  FocusNode? _focusBeforeSearch;
+
   void openSearch() {
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && primary != searchFocus) _focusBeforeSearch = primary;
+
+    // Like most editors: search for the selected word.
+    if (_mode == JsonStudioMode.text && !code.selection.isCollapsed) {
+      final selected = code.selectedText;
+      if (selected.length <= 200 && !selected.contains('\n')) {
+        _query = selected;
+        _applySearch(jump: false);
+      }
+    }
+    _searchOpenTick++;
     if (!_searchVisible) {
       _searchVisible = true;
       notifyListeners();
+      // Focus after the field is built.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => searchFocus.requestFocus(),
+      );
+    } else {
+      notifyListeners();
+      searchFocus.requestFocus();
     }
-    // Focus after the field is built.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => searchFocus.requestFocus(),
-    );
   }
 
   void closeSearch() {
@@ -412,6 +434,12 @@ class JsonStudioController extends ChangeNotifier {
     _regexInvalid = false;
     code.search(null);
     notifyListeners();
+    // Give the keyboard back, otherwise shortcuts stop working.
+    final back = _focusBeforeSearch;
+    _focusBeforeSearch = null;
+    if (back != null && back.context != null && back.canRequestFocus) {
+      back.requestFocus();
+    }
   }
 
   void setQuery(String query) {

@@ -1,3 +1,12 @@
+## 0.2.3
+
+- Cmd+F (macOS, iOS) or Ctrl+F (elsewhere) now also works in the tree view,
+  and keeps working after the search bar is closed.
+- Opening the search searches for the selected text; pressing the shortcut
+  again selects the query.
+- Text view: copying or cutting a folded block includes its hidden lines.
+- Text view: clicking the line number of a folded block no longer unfolds it.
+
 ## 0.2.2
 
 - Tree view: the inline key and value editors are much taller. On desktop and

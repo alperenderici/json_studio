@@ -12,6 +12,7 @@ class JsonSearchBar extends StatefulWidget {
 
 class _JsonSearchBarState extends State<JsonSearchBar> {
   late final TextEditingController _text;
+  int _openTick = -1;
 
   @override
   void initState() {
@@ -39,6 +40,14 @@ class _JsonSearchBarState extends State<JsonSearchBar> {
           _text.value = TextEditingValue(
             text: c.query,
             selection: TextSelection.collapsed(offset: c.query.length),
+          );
+        }
+        if (c.searchOpenTick != _openTick) {
+          _openTick = c.searchOpenTick;
+          // Opening again selects the text, so typing replaces it.
+          _text.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: _text.text.length,
           );
         }
         final hasQuery = c.query.isNotEmpty;

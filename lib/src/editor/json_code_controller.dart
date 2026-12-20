@@ -585,6 +585,27 @@ class JsonCodeController extends ChangeNotifier {
     if (_folded.length != before) _foldRevision++;
   }
 
+  /// The selection with its end moved past any folded block it reaches into,
+  /// so that copying a folded line copies the whole block.
+  TextSelection selectionWithFolds(TextSelection s) {
+    if (_folded.isEmpty || s.isCollapsed) return s;
+    var end = s.end;
+    for (final f in _folded.toList()..sort()) {
+      final closing = _foldable[f];
+      if (closing == null) continue;
+      final opening = lineEnd(f);
+      if (s.start > opening || end <= opening || end > lineStart(closing)) {
+        continue;
+      }
+      final newline = end == opening + 1 && lineEnd(closing) < _text.length;
+      end = lineEnd(closing) + (newline ? 1 : 0);
+    }
+    return TextSelection(baseOffset: s.start, extentOffset: end);
+  }
+
+  /// Text to copy for the current selection, folded blocks included.
+  String get copyableText => selectionWithFolds(_selection).textInside(_text);
+
   void toggleFold(int line) => isFolded(line) ? unfold(line) : fold(line);
 
   void fold(int line) {

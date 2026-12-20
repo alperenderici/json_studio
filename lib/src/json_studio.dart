@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -121,6 +122,11 @@ class _JsonStudioState extends State<JsonStudio> {
   int _valueRevision = 0;
   int _textRevision = 0;
   List<JsonDiagnostic> _errors = const [];
+  final FocusNode _focus = FocusNode(debugLabel: 'JsonStudio');
+
+  static final bool _apple =
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   void initState() {
@@ -162,6 +168,7 @@ class _JsonStudioState extends State<JsonStudio> {
   @override
   void dispose() {
     _unbind();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -200,9 +207,11 @@ class _JsonStudioState extends State<JsonStudio> {
       readOnly: widget.readOnly,
       child: CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{
-          const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-              c.openSearch,
-          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+          SingleActivator(
+                LogicalKeyboardKey.keyF,
+                meta: _apple,
+                control: !_apple,
+              ):
               c.openSearch,
           const SingleActivator(LogicalKeyboardKey.escape): () {
             if (c.searchVisible) c.closeSearch();
@@ -212,47 +221,57 @@ class _JsonStudioState extends State<JsonStudio> {
               c.previousMatch,
         },
         child: Focus(
-          canRequestFocus: false,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.background,
-              borderRadius: radius,
-              border: Border.all(color: theme.border),
-            ),
-            child: ClipRRect(
-              borderRadius: radius,
-              child: ListenableBuilder(
-                listenable: c,
-                builder: (context, _) {
-                  return Column(
-                    children: [
-                      if (widget.showToolbar)
-                        JsonToolbar(
-                          enableMoreOptions: widget.enableMoreOptions,
-                          actions: widget.toolbarActions,
+          focusNode: _focus,
+          skipTraversal: true,
+          child: Listener(
+            // The tree has no focus of its own: take it on click so that the
+            // shortcuts above also work there.
+            onPointerDown: (_) {
+              if (c.mode == JsonStudioMode.tree && !_focus.hasFocus) {
+                _focus.requestFocus();
+              }
+            },
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.background,
+                borderRadius: radius,
+                border: Border.all(color: theme.border),
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: ListenableBuilder(
+                  listenable: c,
+                  builder: (context, _) {
+                    return Column(
+                      children: [
+                        if (widget.showToolbar)
+                          JsonToolbar(
+                            enableMoreOptions: widget.enableMoreOptions,
+                            actions: widget.toolbarActions,
+                          ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 140),
+                          curve: Curves.easeOut,
+                          alignment: Alignment.topCenter,
+                          child:
+                              c.searchVisible
+                                  ? const JsonSearchBar()
+                                  : const SizedBox(width: double.infinity),
                         ),
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 140),
-                        curve: Curves.easeOut,
-                        alignment: Alignment.topCenter,
-                        child:
-                            c.searchVisible
-                                ? const JsonSearchBar()
-                                : const SizedBox(width: double.infinity),
-                      ),
-                      Expanded(
-                        child:
-                            c.mode == JsonStudioMode.tree
-                                ? const JsonTreeView()
-                                : JsonTextView(
-                                  wordWrap: widget.wordWrap,
-                                  showLineNumbers: widget.showLineNumbers,
-                                ),
-                      ),
-                      if (widget.showStatusBar) const JsonStatusBar(),
-                    ],
-                  );
-                },
+                        Expanded(
+                          child:
+                              c.mode == JsonStudioMode.tree
+                                  ? const JsonTreeView()
+                                  : JsonTextView(
+                                    wordWrap: widget.wordWrap,
+                                    showLineNumbers: widget.showLineNumbers,
+                                  ),
+                        ),
+                        if (widget.showStatusBar) const JsonStatusBar(),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
